@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useApp } from '../context/AppContext'
 import { getAllTemplates } from '../services/ruleTemplates'
-import { createRule, updateRule } from '../services/ruleStorage'
+import { createRule, updateRule } from '../services/ruleApi'
 import { applyTemplate } from '../services/ruleTemplates'
 
 const OPERATORS = [

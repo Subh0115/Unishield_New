@@ -11,7 +11,7 @@ export default function useRealtime(enabled = true) {
     if (!enabled) return
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const url = `${protocol}//${window.location.hostname}:${window.location.port || 3000}/ws`
+    const url = `${protocol}//${window.location.hostname}:3000/ws`
     let ws
     let reconnectTimer
     let retries = 0

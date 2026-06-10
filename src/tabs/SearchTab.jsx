@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { api } from '../api'
+import { Icon } from '../utils/icons'
 
 export default function SearchTab() {
   const [q, setQ] = useState('')
@@ -23,7 +24,7 @@ export default function SearchTab() {
           <select value={limit} onChange={e => setLimit(parseInt(e.target.value))} className="ginput px-2 py-1.5 text-xs">
             <option>10</option><option>50</option><option>100</option>
           </select>
-          <button onClick={doSearch} disabled={loading} className="gbtn-primary px-4 py-1.5 text-xs font-semibold rounded">{loading ? '\u23F3' : '\uD83D\uDD0D'} Search</button>
+          <button onClick={doSearch} disabled={loading} className="gbtn-primary px-4 py-1.5 text-xs font-semibold rounded">{loading ? <Icon name="loading" size={12} /> : <Icon name="search" size={12} />} Search</button>
         </div>
       </div>
       {results && (

@@ -1,17 +1,18 @@
 import React, { useState, useEffect } from 'react'
 import { api } from '../api'
+import { Icon } from '../utils/icons'
 
 export default function IndicesTab() {
   const [indices, setIndices] = useState([])
   const [loading, setLoading] = useState(true)
   useEffect(() => {
     (async () => {
-      try { const d = await api('indices', {}); setIndices(d.indices || d.results || d) }
+      try { const d = await api('indices', {}); setIndices(Array.isArray(d.indices) ? d.indices : Array.isArray(d.results) ? d.results : Array.isArray(d) ? d : []) }
       catch {}
       finally { setLoading(false) }
     })()
   }, [])
-  if (loading) return <div className="text-xs text-soc-stext dark:text-soc-darkstext p-4">{'\u23F3'} Loading...</div>
+  if (loading) return <div className="text-xs text-soc-stext dark:text-soc-darkstext p-4"><Icon name="loading" size={12} className="mr-1" /> Loading...</div>
   return (
     <div className="gcard p-4">
       <div className="text-sm font-semibold text-soc-text dark:text-soc-darktext mb-3">Indices</div>

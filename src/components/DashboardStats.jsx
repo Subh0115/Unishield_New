@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
 import { motion } from 'framer-motion'
 import { api } from '../api'
+import { Icon } from '../utils/icons'
 
 const COLORS = ['#d32f2f', '#e65100', '#f9a825', '#2e7d32', '#00838f', '#6a1b9a']
 
@@ -27,8 +28,8 @@ export default function DashboardStats() {
     })()
   }, [])
 
-  if (loading) return <div className="col-span-full p-4 text-xs text-center text-soc-stext dark:text-soc-darkstext">{'\u23F3'} Loading...</div>
-  if (error) return <div className="col-span-full p-4 text-xs text-red-500">{'\u274C'} {error}</div>
+  if (loading) return <div className="col-span-full p-4 text-xs text-center text-soc-stext dark:text-soc-darkstext"><Icon name="loading" size={12} className="mr-1" /> Loading...</div>
+  if (error) return <div className="col-span-full p-4 text-xs text-red-500"><Icon name="error" size={14} className="mr-1" /> {error}</div>
   if (!stats) return null
 
   const pieData = Object.entries(stats.byLevel).map(([name, value]) => ({ name, value }))

@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext'
 import { api } from '../api'
 import ResultsTable from '../components/ResultsTable'
 import Histogram from '../components/Histogram'
-import { getAllRules, getAllGroups } from '../services/ruleStorage'
+import { getAllRules, getAllGroups } from '../services/ruleApi'
 import { evaluateAllRules, interpolateMessage } from '../services/ruleEngine'
 
 export default function DiscoverTab() {

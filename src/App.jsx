@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { motion } from 'framer-motion'
+import { Toaster } from 'react-hot-toast'
 import { AppProvider, useApp } from './context/AppContext'
 import { ToastProvider } from './context/ToastContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -18,20 +19,42 @@ import GeoTab from './tabs/GeoTab'
 import HealthTab from './tabs/HealthTab'
 import RulesTab from './tabs/RulesTab'
 import CreateRuleTab from './tabs/CreateRuleTab'
-import { migrateRules } from './services/rulePersistence'
-import { seedDemoData } from './services/seedData'
+// Seed is now handled server-side automatically
 import RuleGroupsTab from './tabs/RuleGroupsTab'
 import GroupRulesTab from './tabs/GroupRulesTab'
 import RuleViewTab from './tabs/RuleViewTab'
 import DecoderTab from './tabs/DecoderTab'
 import RuleGuideTab from './tabs/RuleGuideTab'
+import VizGuideTab from './tabs/VizGuideTab'
+import ScanTab from './tabs/ScanTab'
 import LoginModal from './components/LoginModal'
 import ErrorBoundary from './components/ErrorBoundary'
+import VisualizationsTab from './tabs/VisualizationsTab'
+import DashboardsTab from './tabs/DashboardsTab'
+import AlertRulesTab from './tabs/AlertRulesTab'
+import ChannelsTab from './tabs/ChannelsTab'
+import ReportsTab from './tabs/ReportsTab'
+import AlertInboxTab from './tabs/AlertInboxTab'
+import CasesTab from './tabs/CasesTab'
+import BulkAlertsTab from './tabs/BulkAlertsTab'
+import AnalysisTab from './tabs/AnalysisTab'
+import ClientsTab from './tabs/ClientsTab'
+import SignalsTab from './tabs/SignalsTab'
+import ManagerTab from './tabs/ManagerTab'
+import PlaybooksTab from './tabs/PlaybooksTab'
+import AuditLogsTab from './tabs/AuditLogsTab'
+import LiveSocDashboard from './components/LiveSocDashboard'
 
 const TABS = {
   discover: DiscoverTab,
   dashboard: DashboardTab,
+  maindash: DashboardTab,
+  securitydash: () => <LiveSocDashboard initialDash="security" />,
+  pfsensedash: () => <LiveSocDashboard initialDash="pfsense" />,
+  visualizations: VisualizationsTab,
+  dashboards: DashboardsTab,
   securityhub: SecurityHub,
+  scan: ScanTab,
   search: SearchTab,
   analytics: AnalyticsTab,
   indices: IndicesTab,
@@ -43,7 +66,20 @@ const TABS = {
   grouprules: GroupRulesTab,
   ruleview: RuleViewTab,
   decoder: DecoderTab,
-  ruleguide: RuleGuideTab
+  ruleguide: RuleGuideTab,
+  vizguide: VizGuideTab,
+  alertrules: AlertRulesTab,
+  channels: ChannelsTab,
+  reports: ReportsTab,
+  alertinbox: AlertInboxTab,
+  cases: CasesTab,
+  bulkalerts: BulkAlertsTab,
+  analysis: AnalysisTab,
+  clients: ClientsTab,
+  signals: SignalsTab,
+  manager: ManagerTab,
+  playbooks: PlaybooksTab,
+  auditlogs: AuditLogsTab
 }
 
 function DashboardShell() {
@@ -51,15 +87,19 @@ function DashboardShell() {
   const { showLogin } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [rightPanelOpen, setRightPanelOpen] = useState(true)
+  const dashVerRef = useRef(0)
+  const [, forceRender] = useState(0)
+  const handleTab = useCallback((t) => {
+    if (t === tab && t === 'dashboards') dashVerRef.current++
+    setTab(t)
+    if (t === tab) forceRender(v => v + 1)
+  }, [tab, setTab])
   const TabComponent = TABS[tab] || DiscoverTab
   const showQueryBar = tab === 'discover' || tab === 'search' || tab === 'ruleview'
   const showFields = tab === 'discover' || tab === 'search' || tab === 'ruleview' || tab === 'analytics'
 
   useEffect(() => {
-    const migrated = migrateRules()
-    if (migrated > 0) console.log(`Migrated ${migrated} rules: added groupIds`)
-    const seeded = seedDemoData()
-    if (seeded > 0) console.log(`Seeded ${seeded} demo rules + groups`)
+    // Demo data seeded automatically by server on startup
   }, [])
 
   useEffect(() => {
@@ -68,14 +108,15 @@ function DashboardShell() {
 
   return (
     <div className="h-screen flex flex-col bg-soc-bg dark:bg-soc-darkbg overflow-hidden">
+      <Toaster position="top-right" toastOptions={{ style: { fontSize: '12px', padding: '8px 14px', borderRadius: '8px' }, duration: 3000 }} />
       <Navbar />
       <LoginModal />
       <div className="flex flex-1 overflow-hidden">
         <div className="hidden md:flex">
-          <Sidebar active={tab} onSelect={setTab} collapsed={!sidebarOpen} onToggle={() => setSidebarOpen(!sidebarOpen)} />
+          <Sidebar active={tab} onSelect={handleTab} collapsed={!sidebarOpen} onToggle={() => setSidebarOpen(!sidebarOpen)} />
         </div>
         <div className="md:hidden">
-          <Sidebar active={tab} onSelect={setTab} collapsed={false} onToggle={() => {}} />
+          <Sidebar active={tab} onSelect={handleTab} collapsed={false} onToggle={() => {}} />
         </div>
         <main className="flex-1 flex flex-col overflow-hidden min-w-0">
           {showQueryBar && (
@@ -85,9 +126,9 @@ function DashboardShell() {
           )}
           <div className="flex-1 flex overflow-hidden">
             <div className="flex-1 overflow-y-auto px-2 sm:px-3 pb-4">
-              <AnimatePresence mode="wait">
-                <TabComponent key={tab} />
-              </AnimatePresence>
+              <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.1 }}>
+                <TabComponent key={tab === 'dashboards' ? tab + '-' + dashVerRef.current : tab} />
+              </motion.div>
             </div>
             {showFields && (
               <ResizablePanel

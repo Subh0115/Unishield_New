@@ -258,6 +258,18 @@ app.get('/api/auth/me', auth.authMiddleware, (req, res) => {
   user ? res.json({ user }) : res.status(404).json({ error: 'User not found' })
 })
 
+app.post('/api/auth/register', (req, res) => {
+  const { username, password, displayName } = req.body
+  if (!username || !password) return res.status(400).json({ error: 'Username and password required' })
+  try {
+    const existing = db.getUserByUsername(username)
+    if (existing) return res.status(409).json({ error: 'Username already exists' })
+    const user = db.createUser({ username, password, displayName: displayName || username, role: 'user' })
+    const result = auth.login(db, username, password)
+    result.ok ? res.status(201).json(result) : res.status(500).json({ error: 'Registration succeeded but login failed' })
+  } catch (e) { res.status(400).json({ error: e.message }) }
+})
+
 app.post('/api/auth/logout', auth.authMiddleware, (req, res) => res.json({ ok: true }))
 
 // ─── User Management (admin only) ───
@@ -291,6 +303,244 @@ app.get('/api/settings', auth.authMiddleware, (req, res) => {
   })
 })
 
+// ─── Visualizations API ───
+app.get('/api/visualizations', auth.authMiddleware, (req, res) => {
+  const { search, type } = req.query
+  let list = db.getAllVisualizations(req.user.sub)
+  if (search) {
+    const q = search.toLowerCase()
+    list = list.filter(v =>
+      v.title?.toLowerCase().includes(q) ||
+      v.description?.toLowerCase().includes(q) ||
+      (v.tags || []).some(t => t.toLowerCase().includes(q))
+    )
+  }
+  if (type) {
+    list = list.filter(v => v.type === type)
+  }
+  res.json(list)
+})
+app.post('/api/visualizations', auth.authMiddleware, (req, res) => {
+  try { const v = db.createVisualization({ ...req.body, user_id: req.user.sub }); res.status(201).json(v) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+app.get('/api/visualizations/:id', auth.authMiddleware, (req, res) => {
+  const v = db.getVisualization(req.params.id); v ? res.json(v) : res.status(404).json({ error: 'Not found' })
+})
+app.put('/api/visualizations/:id', auth.authMiddleware, (req, res) => {
+  const v = db.updateVisualization(req.params.id, req.body); v ? res.json(v) : res.status(404).json({ error: 'Not found' })
+})
+app.delete('/api/visualizations/:id', auth.authMiddleware, (req, res) => {
+  db.deleteVisualization(req.params.id); res.json({ ok: true })
+})
+app.post('/api/visualizations/:id/clone', auth.authMiddleware, (req, res) => {
+  const orig = db.getVisualization(req.params.id)
+  if (!orig) return res.status(404).json({ error: 'Not found' })
+  const clone = db.createVisualization({ ...orig, title: orig.title + ' (Copy)', user_id: req.user.sub, id: undefined })
+  res.status(201).json(clone)
+})
+app.get('/api/visualizations/:id/versions', auth.authMiddleware, (req, res) => {
+  res.json(db.getVizVersions(req.params.id))
+})
+app.post('/api/visualizations/:id/rollback/:version', auth.authMiddleware, (req, res) => {
+  const v = db.rollbackVizVersion(req.params.id, parseInt(req.params.version))
+  v ? res.json(v) : res.status(404).json({ error: 'Version not found' })
+})
+
+// ─── Dashboards API ───
+app.get('/api/dashboards', auth.authMiddleware, (req, res) => {
+  const { search } = req.query
+  let list = db.getAllDashboards(req.user.sub)
+  if (search) {
+    const q = search.toLowerCase()
+    list = list.filter(d =>
+      d.title?.toLowerCase().includes(q) ||
+      d.description?.toLowerCase().includes(q)
+    )
+  }
+  res.json(list)
+})
+app.post('/api/dashboards', auth.authMiddleware, (req, res) => {
+  try { const d = db.createDashboard({ ...req.body, user_id: req.user.sub }); res.status(201).json(d) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+app.get('/api/dashboards/:id', auth.authMiddleware, (req, res) => {
+  const d = db.getDashboard(req.params.id); d ? res.json(d) : res.status(404).json({ error: 'Not found' })
+})
+app.put('/api/dashboards/:id', auth.authMiddleware, (req, res) => {
+  const d = db.updateDashboard(req.params.id, req.body); d ? res.json(d) : res.status(404).json({ error: 'Not found' })
+})
+app.delete('/api/dashboards/:id', auth.authMiddleware, (req, res) => {
+  db.deleteDashboard(req.params.id); res.json({ ok: true })
+})
+app.post('/api/dashboards/:id/clone', auth.authMiddleware, (req, res) => {
+  const orig = db.getDashboard(req.params.id)
+  if (!orig) return res.status(404).json({ error: 'Not found' })
+  const cloneData = { ...orig, title: orig.title + ' (Copy)', user_id: req.user.sub, id: undefined }
+  delete cloneData.widgets
+  const clone = db.createDashboard(cloneData)
+  if (orig.widgets) {
+    for (const w of orig.widgets) {
+      const wData = { ...w, id: undefined, dashboard_id: clone.id }
+      delete wData.id; delete wData.dashboard_id
+      db.addWidget(clone.id, wData)
+    }
+  }
+  res.status(201).json(db.getDashboard(clone.id))
+})
+
+// ─── Widgets API ───
+app.post('/api/dashboards/:id/widgets', auth.authMiddleware, (req, res) => {
+  const d = db.getDashboard(req.params.id)
+  if (!d) return res.status(404).json({ error: 'Dashboard not found' })
+  const w = db.addWidget(req.params.id, req.body); res.status(201).json(w)
+})
+app.put('/api/dashboards/:id/widgets/:widgetId', auth.authMiddleware, (req, res) => {
+  const w = db.updateWidget(req.params.widgetId, req.body); w ? res.json(w) : res.status(404).json({ error: 'Widget not found' })
+})
+app.delete('/api/dashboards/:id/widgets/:widgetId', auth.authMiddleware, (req, res) => {
+  db.deleteWidget(req.params.widgetId); res.json({ ok: true })
+})
+app.put('/api/dashboards/:id/layout', auth.authMiddleware, (req, res) => {
+  db.batchUpdateLayout(req.params.id, req.body.widgets || []); res.json({ ok: true })
+})
+
+// ─── Templates API ───
+app.get('/api/templates', (req, res) => {
+  res.json(db.getAllTemplates())
+})
+app.get('/api/templates/:id', (req, res) => {
+  const t = db.getTemplate(req.params.id); t ? res.json(t) : res.status(404).json({ error: 'Not found' })
+})
+app.post('/api/templates/:id/apply', auth.authMiddleware, (req, res) => {
+  const d = db.applyTemplate(req.params.id, req.user.sub)
+  d ? res.status(201).json(d) : res.status(404).json({ error: 'Template not found' })
+})
+
+// ─── Dashboard Export / Import ───
+app.get('/api/dashboards/:id/export', auth.authMiddleware, (req, res) => {
+  const dash = db.getDashboard(req.params.id)
+  if (!dash) return res.status(404).json({ error: 'Dashboard not found' })
+  if (dash.user_id !== req.user.sub) return res.status(403).json({ error: 'Forbidden' })
+
+  const widgets = db.getWidgets(req.params.id)
+  res.json({
+    version: '2.0',
+    exportedAt: new Date().toISOString(),
+    dashboard: {
+      title: dash.title,
+      description: dash.description || '',
+      layout_config: dash.layout_config,
+      settings: dash.settings
+    },
+    widgets: widgets.map(w => ({
+      visualization_id: w.visualization_id,
+      position_x: w.position_x,
+      position_y: w.position_y,
+      width: w.width,
+      height: w.height,
+      override_config: w.override_config || {}
+    }))
+  })
+})
+
+app.post('/api/dashboards/import', auth.authMiddleware, (req, res) => {
+  const { dashboard, widgets } = req.body
+  if (!dashboard || !dashboard.title) {
+    return res.status(400).json({ error: 'Invalid import data: missing dashboard.title' })
+  }
+
+  const dash = db.createDashboard(req.user.sub, {
+    title: dashboard.title + ' (imported)',
+    description: dashboard.description || '',
+    layout_config: dashboard.layout_config,
+    settings: dashboard.settings
+  })
+
+  if (widgets && Array.isArray(widgets)) {
+    const layoutWidgets = widgets.map((w, i) => ({
+      visualization_id: w.visualization_id,
+      position_x: w.position_x || 0,
+      position_y: w.position_y || i,
+      width: w.width || 4,
+      height: w.height || 3,
+      override_config: w.override_config || {}
+    }))
+    db.batchUpdateLayout(dash.id, layoutWidgets)
+  }
+
+  res.json({ ...dash, imported: true })
+})
+
+// ─── Export API (CSV data extraction) ───
+app.post('/api/export/widget/:id/csv', auth.authMiddleware, (req, res) => {
+  // Returns the widget's underlying data as JSON (frontend converts to CSV)
+  const viz = db.getVisualization(req.params.id)
+  if (!viz) return res.status(404).json({ error: 'Visualization not found' })
+  res.json({ data: req.body.data || [], config: viz.config })
+})
+
+// ─── Mock Data API for development ───
+app.get('/api/mock/dashboard-data', (req, res) => {
+  const { type, points, agents, severities, timeFrom, timeTo } = req.query
+  const count = parseInt(points) || 10
+  const now = Date.now()
+
+  const agentList = agents ? agents.split(',').filter(Boolean) : []
+  const severityList = severities ? severities.split(',').filter(Boolean) : []
+
+  let data = []
+
+  switch (type) {
+    case 'timeline': {
+      for (let i = count; i >= 0; i--) {
+        data.push({ time: new Date(now - i * 3600000).toISOString(), value: Math.floor(Math.random() * 500 + 50) })
+      }
+      break
+    }
+    case 'categories': {
+      const severedMap = { Critical: 'critical', High: 'high', Medium: 'medium', Low: 'low', Info: 'info' }
+      let categories = ['Critical', 'High', 'Medium', 'Low', 'Info']
+      if (severityList.length > 0) {
+        categories = categories.filter(s => severityList.includes(severedMap[s]))
+      }
+      categories.forEach(s => {
+        data.push({ name: s, value: Math.floor(Math.random() * 500 + 10) })
+      })
+      break
+    }
+    case 'agents': {
+      let names = []
+      if (agentList.length > 0) {
+        names = agentList
+      } else {
+        for (let i = 0; i < count; i++) {
+          names.push('agent-' + String(i + 1).padStart(3, '0'))
+        }
+      }
+      names.forEach(n => {
+        data.push({ name: n, value: Math.floor(Math.random() * 1000 + 1) })
+      })
+      break
+    }
+    case 'rules':
+      for (let i = 0; i < count; i++) {
+        data.push({ name: 'Rule #' + (i + 1), value: Math.floor(Math.random() * 500 + 1) })
+      }
+      break
+    default:
+      for (let i = 0; i < count; i++) {
+        data.push({ name: 'Item ' + (i + 1), value: Math.floor(Math.random() * 100) })
+      }
+  }
+
+  if (severityList.length > 0 && type !== 'categories') {
+    data = data.filter(() => severityList.includes(['low', 'medium', 'high', 'critical', 'info'][Math.floor(Math.random() * 5)]))
+  }
+
+  res.json(data)
+})
+
 // SPA fallback: serve index.html for any non-API route
 app.get('*', (req, res) => {
   const indexPath = path.join(distPath, 'index.html');
@@ -302,10 +552,431 @@ app.get('*', (req, res) => {
 
 app.use((req, res, next) => { res.setTimeout(120000); next(); });
 
+// ─── Demo Seed Data ───
+const seed = require('./seed.cjs');
+
+const rawDb = db.getRawDb();
+const seedResult = seed.seedDemoData(rawDb);
+if (seedResult.visualizations > 0 || seedResult.dashboards > 0) {
+  console.log('🌱 Demo environment seeded successfully');
+}
+
+// Seed API endpoint (admin only)
+app.post('/api/seed', auth.authMiddleware, auth.roleMiddleware('admin'), (req, res) => {
+  try {
+    const result = seed.seedDemoData(db.getRawDb());
+    res.json(result);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ─── Alert Rules Routes ───
+
+app.get('/api/alert-rules', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllAlertRules(req.user.sub))
+})
+
+app.post('/api/alert-rules', auth.authMiddleware, (req, res) => {
+  try { const r = db.createAlertRule({ ...req.body, user_id: req.user.sub }); res.status(201).json(r) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+
+app.get('/api/alert-rules/:id', auth.authMiddleware, (req, res) => {
+  const r = db.getAlertRule(req.params.id); r ? res.json(r) : res.status(404).json({ error: 'Alert rule not found' })
+})
+
+app.put('/api/alert-rules/:id', auth.authMiddleware, (req, res) => {
+  const r = db.updateAlertRule(req.params.id, req.body); r ? res.json(r) : res.status(404).json({ error: 'Alert rule not found' })
+})
+
+app.delete('/api/alert-rules/:id', auth.authMiddleware, (req, res) => {
+  db.deleteAlertRule(req.params.id); res.json({ ok: true })
+})
+
+// ─── Notification Channel Routes ───
+
+app.get('/api/notification-channels', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllNotificationChannels(req.user.sub))
+})
+
+app.post('/api/notification-channels', auth.authMiddleware, (req, res) => {
+  try { const c = db.createNotificationChannel({ ...req.body, user_id: req.user.sub }); res.status(201).json(c) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+
+app.get('/api/notification-channels/:id', auth.authMiddleware, (req, res) => {
+  const c = db.getNotificationChannel(req.params.id); c ? res.json(c) : res.status(404).json({ error: 'Channel not found' })
+})
+
+app.put('/api/notification-channels/:id', auth.authMiddleware, (req, res) => {
+  const c = db.updateNotificationChannel(req.params.id, req.body); c ? res.json(c) : res.status(404).json({ error: 'Channel not found' })
+})
+
+app.delete('/api/notification-channels/:id', auth.authMiddleware, (req, res) => {
+  db.deleteNotificationChannel(req.params.id); res.json({ ok: true })
+})
+
+// ─── Scheduled Reports Routes ───
+
+app.get('/api/scheduled-reports', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllScheduledReports(req.user.sub))
+})
+
+app.post('/api/scheduled-reports', auth.authMiddleware, (req, res) => {
+  try { const r = db.createScheduledReport({ ...req.body, user_id: req.user.sub }); res.status(201).json(r) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+
+app.get('/api/scheduled-reports/:id', auth.authMiddleware, (req, res) => {
+  const r = db.getScheduledReport(req.params.id); r ? res.json(r) : res.status(404).json({ error: 'Report not found' })
+})
+
+app.put('/api/scheduled-reports/:id', auth.authMiddleware, (req, res) => {
+  const r = db.updateScheduledReport(req.params.id, req.body); r ? res.json(r) : res.status(404).json({ error: 'Report not found' })
+})
+
+app.delete('/api/scheduled-reports/:id', auth.authMiddleware, (req, res) => {
+  db.deleteScheduledReport(req.params.id); res.json({ ok: true })
+})
+
+app.get('/api/scheduled-reports/:id/logs', auth.authMiddleware, (req, res) => {
+  res.json(db.getReportLogs(req.params.id))
+})
+
+// ─── Alert Instances Routes ───
+
+app.get('/api/alert-instances', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllAlertInstances(req.user.sub, req.query))
+})
+
+app.post('/api/alert-instances', auth.authMiddleware, (req, res) => {
+  try { const a = db.createAlertInstance({ ...req.body, user_id: req.user.sub }); res.status(201).json(a) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+
+app.get('/api/alert-instances/stats', auth.authMiddleware, (req, res) => {
+  res.json(db.getAlertInstanceStats(req.user.sub))
+})
+
+app.get('/api/alert-instances/:id', auth.authMiddleware, (req, res) => {
+  const a = db.getAlertInstance(req.params.id); a ? res.json(a) : res.status(404).json({ error: 'Alert not found' })
+})
+
+app.put('/api/alert-instances/:id', auth.authMiddleware, (req, res) => {
+  const a = db.updateAlertInstance(req.params.id, req.body); a ? res.json(a) : res.status(404).json({ error: 'Alert not found' })
+})
+
+app.delete('/api/alert-instances/:id', auth.authMiddleware, (req, res) => {
+  db.deleteAlertInstance(req.params.id); res.json({ ok: true })
+})
+
+// ─── Alert Batches Routes ───
+
+app.get('/api/alert-batches', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllAlertBatches(req.user.sub))
+})
+
+app.post('/api/alert-batches', auth.authMiddleware, (req, res) => {
+  try { const b = db.createAlertBatch({ ...req.body, user_id: req.user.sub }); res.status(201).json(b) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+
+app.get('/api/alert-batches/:id', auth.authMiddleware, (req, res) => {
+  const b = db.getAlertBatch(req.params.id); b ? res.json(b) : res.status(404).json({ error: 'Batch not found' })
+})
+
+app.put('/api/alert-batches/:id', auth.authMiddleware, (req, res) => {
+  const b = db.updateAlertBatch(req.params.id, req.body); b ? res.json(b) : res.status(404).json({ error: 'Batch not found' })
+})
+
+app.delete('/api/alert-batches/:id', auth.authMiddleware, (req, res) => {
+  db.deleteAlertBatch(req.params.id); res.json({ ok: true })
+})
+
+// ─── Cases Routes ───
+
+app.get('/api/cases', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllCases(req.user.sub))
+})
+
+app.post('/api/cases', auth.authMiddleware, (req, res) => {
+  try { const c = db.createCase({ ...req.body, user_id: req.user.sub }); res.status(201).json(c) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+
+app.get('/api/cases/stats', auth.authMiddleware, (req, res) => {
+  res.json(db.getCaseStats(req.user.sub))
+})
+
+app.get('/api/cases/:id', auth.authMiddleware, (req, res) => {
+  const c = db.getCase(req.params.id); c ? res.json(c) : res.status(404).json({ error: 'Case not found' })
+})
+
+app.put('/api/cases/:id', auth.authMiddleware, (req, res) => {
+  const c = db.updateCase(req.params.id, req.body); c ? res.json(c) : res.status(404).json({ error: 'Case not found' })
+})
+
+app.delete('/api/cases/:id', auth.authMiddleware, (req, res) => {
+  db.deleteCase(req.params.id); res.json({ ok: true })
+})
+
+app.post('/api/cases/:id/notes', auth.authMiddleware, (req, res) => {
+  const n = db.addCaseNote(req.params.id, req.user.sub, req.body.content, req.body.type)
+  res.status(201).json(n)
+})
+
+// ─── Email Templates Routes ───
+
+app.get('/api/email-templates', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllEmailTemplates(req.user.sub))
+})
+
+app.post('/api/email-templates', auth.authMiddleware, (req, res) => {
+  try { const t = db.createEmailTemplate({ ...req.body, user_id: req.user.sub }); res.status(201).json(t) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+
+app.get('/api/email-templates/:id', auth.authMiddleware, (req, res) => {
+  const t = db.getEmailTemplate(req.params.id); t ? res.json(t) : res.status(404).json({ error: 'Template not found' })
+})
+
+app.put('/api/email-templates/:id', auth.authMiddleware, (req, res) => {
+  const t = db.updateEmailTemplate(req.params.id, req.body); t ? res.json(t) : res.status(404).json({ error: 'Template not found' })
+})
+
+app.delete('/api/email-templates/:id', auth.authMiddleware, (req, res) => {
+  db.deleteEmailTemplate(req.params.id); res.json({ ok: true })
+})
+
+// ─── Email Logs Routes ───
+
+app.get('/api/email-logs', auth.authMiddleware, (req, res) => {
+  res.json(db.getEmailLogs(req.user.sub, parseInt(req.query.limit) || 50))
+})
+
+app.get('/api/email-logs/stats', auth.authMiddleware, (req, res) => {
+  res.json(db.getEmailStats())
+})
+
+// ─── Client Config Routes ───
+
+app.get('/api/clients', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllClientConfigs(req.user.sub))
+})
+
+app.post('/api/clients', auth.authMiddleware, (req, res) => {
+  try { const c = db.createClientConfig({ ...req.body, user_id: req.user.sub }); res.status(201).json(c) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+
+app.get('/api/clients/:id', auth.authMiddleware, (req, res) => {
+  const c = db.getClientConfig(req.params.id); c ? res.json(c) : res.status(404).json({ error: 'Client not found' })
+})
+
+app.put('/api/clients/:id', auth.authMiddleware, (req, res) => {
+  const c = db.updateClientConfig(req.params.id, req.body); c ? res.json(c) : res.status(404).json({ error: 'Client not found' })
+})
+
+app.delete('/api/clients/:id', auth.authMiddleware, (req, res) => {
+  db.deleteClientConfig(req.params.id); res.json({ ok: true })
+})
+
+// ─── Alert Signals Routes ───
+
+app.get('/api/alert-signals/:ruleId', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllAlertSignals(req.params.ruleId))
+})
+
+app.post('/api/alert-signals', auth.authMiddleware, (req, res) => {
+  try { const s = db.createAlertSignal(req.body); res.status(201).json(s) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+
+app.put('/api/alert-signals/:id', auth.authMiddleware, (req, res) => {
+  const s = db.updateAlertSignal(req.params.id, req.body); s ? res.json(s) : res.status(404).json({ error: 'Signal not found' })
+})
+
+app.delete('/api/alert-signals/:id', auth.authMiddleware, (req, res) => {
+  db.deleteAlertSignal(req.params.id); res.json({ ok: true })
+})
+
+// ─── Analysis Routes ───
+
+app.post('/api/analysis/run', auth.authMiddleware, (req, res) => {
+  try { const analyzer = new (require('./analyzer.cjs'))(db); res.json(analyzer.analyze(req.user.sub)) }
+  catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+app.get('/api/analysis/timeline', auth.authMiddleware, (req, res) => {
+  try { const analyzer = new (require('./analyzer.cjs'))(db); res.json(analyzer.getTimeline(req.user.sub, parseInt(req.query.days) || 7)) }
+  catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+app.get('/api/analysis/reports', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllAnalysisReports(req.user.sub))
+})
+
+app.get('/api/analysis/reports/:id', auth.authMiddleware, (req, res) => {
+  const r = db.getAnalysisReport(req.params.id); r ? res.json(r) : res.status(404).json({ error: 'Report not found' })
+})
+
+app.delete('/api/analysis/reports/:id', auth.authMiddleware, (req, res) => {
+  db.deleteAnalysisReport(req.params.id); res.json({ ok: true })
+})
+
+// ─── Bulk Schedule Routes ───
+
+app.get('/api/bulk-schedules', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllBulkSchedules(req.user.sub))
+})
+
+app.post('/api/bulk-schedules', auth.authMiddleware, (req, res) => {
+  try { const s = db.createBulkSchedule({ ...req.body, user_id: req.user.sub }); res.status(201).json(s) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+
+app.get('/api/bulk-schedules/:id', auth.authMiddleware, (req, res) => {
+  const s = db.getBulkSchedule(req.params.id); s ? res.json(s) : res.status(404).json({ error: 'Schedule not found' })
+})
+
+app.put('/api/bulk-schedules/:id', auth.authMiddleware, (req, res) => {
+  const s = db.updateBulkSchedule(req.params.id, req.body); s ? res.json(s) : res.status(404).json({ error: 'Schedule not found' })
+})
+
+app.delete('/api/bulk-schedules/:id', auth.authMiddleware, (req, res) => {
+  db.deleteBulkSchedule(req.params.id); res.json({ ok: true })
+})
+
+// ─── Manager Stats Route ───
+
+app.get('/api/manager/stats', auth.authMiddleware, (req, res) => {
+  res.json(db.getManagerStats(req.user.sub))
+})
+
+// ─── Alert Eval Route (trigger evaluation) ───
+
+app.post('/api/alert-eval', auth.authMiddleware, (req, res) => {
+  try {
+    const Alerter = require('./alerter.cjs')
+    const alerter = new Alerter(db)
+    const result = alerter.evaluate(req.body.event || req.body, req.user.sub)
+    res.json(result)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+app.post('/api/alert-eval/bulk', auth.authMiddleware, (req, res) => {
+  try {
+    const Alerter = require('./alerter.cjs')
+    const alerter = new Alerter(db)
+    const result = alerter.evaluateBulk(req.body.events || [], req.user.sub)
+    res.json(result)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// ─── Email Send Route ───
+
+app.post('/api/email/send', auth.authMiddleware, async (req, res) => {
+  try {
+    const { alert_id, channel_id, template_id, client_id } = req.body
+    const Emailer = require('./emailer.cjs')
+    const emailer = new Emailer(db)
+    const alert = alert_id ? db.getAlertInstance(alert_id) : req.body.alert
+    const channel = channel_id ? db.getNotificationChannel(channel_id) : null
+    const template = template_id ? db.getEmailTemplate(template_id) : null
+    const client = client_id ? db.getClientConfig(client_id) : null
+    if (!alert) return res.status(400).json({ error: 'Alert is required' })
+    const result = await emailer.sendAlertEmail(alert, channel, template, client)
+    res.json(result)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+app.post('/api/email/forward', auth.authMiddleware, async (req, res) => {
+  try {
+    const { alert_id } = req.body
+    const alert = alert_id ? db.getAlertInstance(alert_id) : req.body.alert
+    if (!alert) return res.status(400).json({ error: 'Alert is required' })
+    const Emailer = require('./emailer.cjs')
+    const emailer = new Emailer(db)
+    const channels = db.getAllNotificationChannels(req.user.sub)
+    const templates = db.getAllEmailTemplates(req.user.sub)
+    const result = await emailer.forwardAlert(alert, channels, templates)
+    res.json(result)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// ─── Playbook Routes ───
+
+app.get('/api/playbooks', auth.authMiddleware, (req, res) => {
+  res.json(db.getAllPlaybooks(req.user.sub))
+})
+
+app.post('/api/playbooks', auth.authMiddleware, (req, res) => {
+  try { const p = db.createPlaybook({ ...req.body, user_id: req.user.sub }); res.status(201).json(p) }
+  catch (e) { res.status(400).json({ error: e.message }) }
+})
+
+app.get('/api/playbooks/stats', auth.authMiddleware, (req, res) => {
+  res.json(db.getPlaybookExecutionStats(req.user.sub))
+})
+
+app.get('/api/playbooks/:id', auth.authMiddleware, (req, res) => {
+  const p = db.getPlaybook(req.params.id); p ? res.json(p) : res.status(404).json({ error: 'Playbook not found' })
+})
+
+app.put('/api/playbooks/:id', auth.authMiddleware, (req, res) => {
+  const p = db.updatePlaybook(req.params.id, req.body); p ? res.json(p) : res.status(404).json({ error: 'Playbook not found' })
+})
+
+app.delete('/api/playbooks/:id', auth.authMiddleware, (req, res) => {
+  db.deletePlaybook(req.params.id); res.json({ ok: true })
+})
+
+app.post('/api/playbooks/:id/run', auth.authMiddleware, async (req, res) => {
+  try {
+    const playbook = db.getPlaybook(req.params.id)
+    if (!playbook) return res.status(404).json({ error: 'Playbook not found' })
+    const PlaybookEngine = require('./playbook.cjs')
+    const engine = new PlaybookEngine(db)
+    const result = await engine.runForRecentAlerts(playbook, req.user.sub, parseInt(req.query.limit) || 50)
+    db.updatePlaybook(playbook.id, { last_run_at: new Date().toISOString() })
+    res.json(result)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// ─── Audit Logs Routes ───
+app.get('/api/audit-logs', auth.authMiddleware, (req, res) => {
+  const { limit, offset } = req.query
+  const all = db.getAllAuditLogs(parseInt(limit) || 100, parseInt(offset) || 0)
+  res.json(all)
+})
+
+app.get('/api/audit-logs/stats', auth.authMiddleware, (req, res) => {
+  res.json(db.getAuditLogStats())
+})
+
+app.delete('/api/audit-logs', auth.authMiddleware, auth.roleMiddleware('admin'), (req, res) => {
+  db.clearAuditLogs()
+  res.json({ ok: true })
+})
+
+// ─── Wazuh Active-Response Proxy ───
+
+app.post('/api/wazuh/active-response', auth.authMiddleware, async (req, res) => {
+  try {
+    const result = await api.post('/active-response', req.body).catch(e => ({ data: { error: e.message } }))
+    res.json(result.data)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
 // ─── Realtime Engine ───
 const RealtimeEngine = require('./realtime.cjs');
 
 function startServer(port) {
+  if (port > 65535) {
+    console.error('✖ Could not find an available port in range. Please free up a port and restart.');
+    process.exit(1);
+  }
   const server = app.listen(port)
     .on('error', (err) => {
       if (err.code === 'EADDRINUSE') {
@@ -313,6 +984,7 @@ function startServer(port) {
         startServer(port + 1);
       } else {
         console.error('✖ Server error:', err.message);
+        process.exit(1);
       }
     })
     .on('listening', () => {

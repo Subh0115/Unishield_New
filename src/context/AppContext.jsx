@@ -1,8 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react'
 import { api, apiPost } from '../api'
 import { applyClientFilters, buildDqlText, parseDateStr, COMMON_FIELDS, inferFieldTypes, extractTotal, extractResults } from '../utils'
-import { getRule, getAllRules, updateRule, deleteRule, toggleRuleEnabled } from '../services/ruleStorage'
-import { addRulesToGroup, moveRulesToGroup, removeRulesFromGroup } from '../services/ruleGroupManager'
+import { getRule, getAllRules, updateRule, deleteRule, toggleRuleEnabled, addRulesToGroup, moveRulesToGroup, removeRulesFromGroup } from '../services/ruleApi'
 
 const AppContext = createContext()
 
@@ -12,8 +11,9 @@ let filterId = 0
 function genId() { return ++filterId }
 
 export function AppProvider({ children }) {
-  const [theme, setThemeRaw] = useState(() => localStorage.getItem('theme') || 'dark')
+  const [theme, setThemeRaw] = useState('light')
   const [tab, setTabState] = useState(() => localStorage.getItem('dashboard_tab') || 'discover')
+  const [tabClick, setTabClick] = useState(0)
   const setTab = useCallback(t => { localStorage.setItem('dashboard_tab', t); setTabState(t) }, [])
   const [dql, setDql] = useState('')
   const [filters, setFilters] = useState([])
@@ -66,6 +66,7 @@ export function AppProvider({ children }) {
   }, [])
 
   useEffect(() => {
+    localStorage.setItem('theme', theme)
     document.documentElement.setAttribute('data-theme', theme)
     if (theme === 'dark') document.documentElement.classList.add('dark')
     else document.documentElement.classList.remove('dark')
@@ -228,7 +229,7 @@ export function AppProvider({ children }) {
       const hParams = { ...params, field: '@timestamp', type: 'date_histogram', interval: '1h', limit: 48 }
       delete hParams.q; delete hParams.limit; delete hParams.offset
       const d = await api('aggregate', hParams)
-      setHistogram(d.buckets || [])
+      setHistogram(Array.isArray(d?.buckets) ? d.buckets : (d?.buckets?.data || []))
     } catch { setHistogram([]) }
   }, [])
 
@@ -343,7 +344,7 @@ export function AppProvider({ children }) {
   }, [selectedRules])
 
   const value = {
-    theme, setTheme, isDark, tab, setTab,
+    theme, setTheme, isDark, tab, setTab, tabClick,
     dql, setDql, filters, setFilters, addFilter, editFilter, removeFilter,
     startDate, setStartDate: updateStartDate, endDate, setEndDate: updateEndDate,
     limit, setLimit, index, setIndex,

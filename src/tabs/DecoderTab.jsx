@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { api } from '../api'
 import { useApp } from '../context/AppContext'
 import { decodeLog } from '../services/decoderEngine'
-import { createRule, updateRule } from '../services/ruleStorage'
+import { createRule, updateRule } from '../services/ruleApi'
 
 const FORMAT_COLORS = {
   json: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 ring-1 ring-green-400/30',

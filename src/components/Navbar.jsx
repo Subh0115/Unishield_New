@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react'
 import { useApp } from '../context/AppContext'
-import { jsPDF } from 'jspdf'
-import { autoTable } from 'jspdf-autotable'
 import useRealtime from '../hooks/useRealtime'
 import { useAuth } from '../context/AuthContext'
 import NotificationSettings from './NotificationSettings'
+import KeyboardShortcutsModal from './KeyboardShortcutsModal'
 
 const Btn = ({ onClick, title, children, active }) => (
   <button onClick={onClick} title={title}
@@ -40,6 +39,7 @@ export default function Navbar() {
   const [saveName, setSaveName] = useState('')
   const [savedList, setSavedList] = useState([])
   const [showAlerts, setShowAlerts] = useState(false)
+  const [showShortcuts, setShowShortcuts] = useState(false)
   const [showNotifications, setShowNotifications] = useState(false)
   const { user, setShowLogin, logout, hasRole } = useAuth()
   const rt = useRealtime(true)
@@ -97,9 +97,13 @@ export default function Navbar() {
     setShowReport(false)
   }
 
-  const downloadPDF = () => {
+  const downloadPDF = async () => {
     if (!results.length) return
     try {
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable')
+      ])
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
       const body = results.map(r => columns.map(c => {
         const v = c.split('.').reduce((o, k) => o?.[k], r)
@@ -143,71 +147,66 @@ export default function Navbar() {
       </div>
 
       <div className="flex items-center gap-0.5">
-
-        <Btn onClick={handleNew} title="Clear all filters and start a new search">
-          <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14"/></svg>
-          New
-        </Btn>
-
-        <div className="relative">
-          <Btn onClick={() => { setShowSave(s => !s); setShowOpen(false) }} title="Save current search">
-            <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
-            Save
+        {['discover', 'search', 'ruleview'].includes(tab) && <>
+          <Btn onClick={handleNew} title="Clear all filters and start a new search">
+            <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14"/></svg>
+            New
           </Btn>
-          <Dropdown show={showSave} onClose={() => setShowSave(false)}>
-            <div className="p-2.5">
-              <div className="text-[9px] font-semibold uppercase tracking-wider text-soc-stext/40 dark:text-soc-darkstext/40 mb-1.5">Save Search</div>
-              <input autoFocus value={saveName} onChange={e => setSaveName(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') handleSave() }}
-                placeholder="Enter a name..." className="w-full px-2.5 py-1.5 text-[11px] bg-[#f1f3f4] dark:bg-[#2a3042] rounded-md outline-none text-soc-text dark:text-soc-darktext placeholder:text-soc-stext/30 dark:placeholder:text-soc-darkstext/30 border border-transparent focus:border-[#EF843C]/30 dark:focus:border-[#EF843C]/30 transition-colors" />
-              <button onClick={handleSave}
-                className="w-full mt-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-md bg-[#EF843C] text-white hover:bg-[#e0752a] dark:bg-[#EF843C] dark:text-white dark:hover:bg-[#e0752a] transition-all shadow-sm">
-                Save
-              </button>
-            </div>
-          </Dropdown>
-        </div>
-
-        <div className="relative">
-          <Btn onClick={() => { setShowOpen(o => !o); setShowSave(false) }} title="Open a saved search">
-            <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
-            Open
+          <div className="relative">
+            <Btn onClick={() => { setShowSave(s => !s); setShowOpen(false) }} title="Save current search">
+              <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+              Save
+            </Btn>
+            <Dropdown show={showSave} onClose={() => setShowSave(false)}>
+              <div className="p-2.5">
+                <div className="text-[9px] font-semibold uppercase tracking-wider text-soc-stext/40 dark:text-soc-darkstext/40 mb-1.5">Save Search</div>
+                <input autoFocus value={saveName} onChange={e => setSaveName(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') handleSave() }}
+                  placeholder="Enter a name..." className="w-full px-2.5 py-1.5 text-[11px] bg-[#f1f3f4] dark:bg-[#2a3042] rounded-md outline-none text-soc-text dark:text-soc-darktext placeholder:text-soc-stext/30 dark:placeholder:text-soc-darkstext/30 border border-transparent focus:border-[#EF843C]/30 dark:focus:border-[#EF843C]/30 transition-colors" />
+                <button onClick={handleSave}
+                  className="w-full mt-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-md bg-[#EF843C] text-white hover:bg-[#e0752a] dark:bg-[#EF843C] dark:text-white dark:hover:bg-[#e0752a] transition-all shadow-sm">
+                  Save
+                </button>
+              </div>
+            </Dropdown>
+          </div>
+          <div className="relative">
+            <Btn onClick={() => { setShowOpen(o => !o); setShowSave(false) }} title="Open a saved search">
+              <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+              Open
+            </Btn>
+            <Dropdown show={showOpen} onClose={() => setShowOpen(false)}>
+              <div className="py-1 max-h-52 overflow-y-auto">
+                <div className="px-3 py-1.5 text-[9px] font-semibold uppercase tracking-wider text-soc-stext/40 dark:text-soc-darkstext/40">Saved Searches</div>
+                {savedList.length === 0 && <div className="px-3 py-3 text-[10px] text-soc-stext/40 dark:text-soc-darkstext/40 italic text-center">No saved searches</div>}
+                {savedList.map((sf, i) => (
+                  <div key={i} className="flex items-center gap-1 px-2 py-1 mx-1.5 rounded-md hover:bg-[#f3f4f6] dark:hover:bg-[#2d3140] group cursor-pointer transition-colors"
+                    onClick={() => handleLoad(sf)}>
+                    <svg className="w-3 h-3 shrink-0 text-soc-stext/30 dark:text-soc-darkstext/30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+                    <span className="flex-1 text-[11px] text-soc-stext dark:text-soc-darkstext truncate">{sf.name}</span>
+                    <span className="text-[9px] text-soc-stext/30 dark:text-soc-darkstext/30">{new Date(sf.date).toLocaleDateString()}</span>
+                    <button onClick={e => { e.stopPropagation(); if (confirm('Delete this saved search?')) handleDeleteSaved(i) }}
+                      className="ml-1 text-[9px] text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"><svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+                  </div>
+                ))}
+              </div>
+            </Dropdown>
+          </div>
+          <Divider />
+          <Btn onClick={handleShare} title="Copy search configuration to clipboard">
+            <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+            Share
           </Btn>
-          <Dropdown show={showOpen} onClose={() => setShowOpen(false)}>
-            <div className="py-1 max-h-52 overflow-y-auto">
-              <div className="px-3 py-1.5 text-[9px] font-semibold uppercase tracking-wider text-soc-stext/40 dark:text-soc-darkstext/40">Saved Searches</div>
-              {savedList.length === 0 && <div className="px-3 py-3 text-[10px] text-soc-stext/40 dark:text-soc-darkstext/40 italic text-center">No saved searches</div>}
-              {savedList.map((sf, i) => (
-                <div key={i} className="flex items-center gap-1 px-2 py-1 mx-1.5 rounded-md hover:bg-[#f3f4f6] dark:hover:bg-[#2d3140] group cursor-pointer transition-colors"
-                  onClick={() => handleLoad(sf)}>
-                  <svg className="w-3 h-3 shrink-0 text-soc-stext/30 dark:text-soc-darkstext/30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
-                  <span className="flex-1 text-[11px] text-soc-stext dark:text-soc-darkstext truncate">{sf.name}</span>
-                  <span className="text-[9px] text-soc-stext/30 dark:text-soc-darkstext/30">{new Date(sf.date).toLocaleDateString()}</span>
-                  <button onClick={e => { e.stopPropagation(); if (confirm('Delete this saved search?')) handleDeleteSaved(i) }}
-                    className="ml-1 text-[9px] text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"><svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
-                </div>
-              ))}
-            </div>
-          </Dropdown>
-        </div>
-
-        <Divider />
-
-        <Btn onClick={handleShare} title="Copy search configuration to clipboard">
-          <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
-          Share
-        </Btn>
-
-        <Btn onClick={() => setShowReport(true)} title="Download results as CSV">
-          <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          Reporting
-        </Btn>
-
-        <Btn onClick={() => setShowInspect(true)} title="View API request details and response info">
-          <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-          Inspect
-        </Btn>
-
+          <Btn onClick={() => setShowReport(true)} title="Download results">
+            <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            Reporting
+          </Btn>
+          <Btn onClick={() => setShowInspect(true)} title="View API request details">
+            <svg className="w-3.5 h-3.5 mr-1 inline-block -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            Inspect
+          </Btn>
+          <Divider />
+        </>}
         <div className="relative">
           <button onClick={() => setShowAlerts(s => !s)}
             className={`relative p-1.5 rounded-md transition-colors ${rt.connected ? 'text-soc-stext/80 dark:text-soc-darkstext/80 hover:bg-white/60 dark:hover:bg-[#2d3140]/60' : 'text-red-400'}`}
@@ -276,6 +275,13 @@ export default function Navbar() {
               ? <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
               : <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
             }
+          </button>
+
+          <button onClick={() => setShowShortcuts(true)} title="Keyboard shortcuts"
+            className="p-1.5 rounded-md hover:bg-white/60 dark:hover:bg-[#2d3140]/60 transition-colors text-soc-stext/60 dark:text-soc-darkstext/60 hover:text-soc-text dark:hover:text-soc-darktext">
+            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
           </button>
 
           {user ? (
@@ -376,6 +382,7 @@ export default function Navbar() {
           </div>
         </div>
       )}
+      {showShortcuts && <KeyboardShortcutsModal onClose={() => setShowShortcuts(false)} />}
     </header>
   )
 }

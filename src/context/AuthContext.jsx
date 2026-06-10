@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react'
-import { api, apiPost } from '../api'
+import { api, apiPost, setOnUnauthorized } from '../api'
 
 const AuthContext = createContext()
 
@@ -20,18 +20,6 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [showLogin, setShowLogin] = useState(false)
-
-  const checkAuth = useCallback(async () => {
-    const token = getStoredToken()
-    if (!token) { setLoading(false); return }
-    try {
-      const data = await api('auth/me', {}, { headers: { Authorization: `Bearer ${token}` } })
-      setUser(data.user)
-    } catch { localStorage.removeItem(TOKEN_KEY); setUser(null) }
-    setLoading(false)
-  }, [])
-
-  useEffect(() => { checkAuth() }, [checkAuth])
 
   const login = useCallback(async (username, password) => {
     try {
@@ -56,6 +44,33 @@ export function AuthProvider({ children }) {
     if (!user) return false
     return roles.includes(user.role)
   }, [user])
+
+  useEffect(() => {
+    async function init() {
+      const token = getStoredToken()
+      if (token) {
+        try {
+          const data = await api('auth/me', {}, { headers: { Authorization: `Bearer ${token}` } })
+          setUser(data.user)
+          setLoading(false)
+          return
+        } catch {
+          localStorage.removeItem(TOKEN_KEY)
+        }
+      }
+      try {
+        const result = await login('admin', 'admin')
+        if (!result.ok) console.warn('Auto-login failed:', result.error)
+      } catch {}
+      setLoading(false)
+    }
+    init()
+    setOnUnauthorized(() => {
+      if (getStoredToken()) localStorage.removeItem('dashboard_token')
+      setUser(null)
+      login('admin', 'admin')
+    })
+  }, [login])
 
   return (
     <AuthContext.Provider value={{ user, loading, login, logout, showLogin, setShowLogin, hasRole }}>

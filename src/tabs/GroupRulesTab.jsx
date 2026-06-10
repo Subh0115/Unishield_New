@@ -3,11 +3,9 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts'
 import {
   getAllGroups, getGroup, updateGroup, deleteGroup, createGroup,
-  getAllRules, getRule, updateRule, deleteRule
-} from '../services/ruleStorage'
-import {
+  getAllRules, getRule, updateRule, deleteRule,
   addRulesToGroup, removeRulesFromGroup, moveRulesToGroup, getGroupStats
-} from '../services/ruleGroupManager'
+} from '../services/ruleApi'
 import GroupBulkActions from '../components/GroupBulkActions'
 
 const GROUP_COLORS = [

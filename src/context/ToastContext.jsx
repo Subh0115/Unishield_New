@@ -1,6 +1,24 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { addOperation, undoOperation, subscribe, getUndoableOperations } from '../services/undoManager'
+
+const UNDO_WINDOW_MS = 5000
+let undoHistory = []
+let undoListeners = []
+function undoNotify() { for (const fn of undoListeners) fn([...undoHistory]) }
+function addUndoOperation(op) {
+  const entry = { id: 'undo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), type: op.type, description: op.description, undo: op.undo, timestamp: Date.now() }
+  undoHistory.push(entry); undoNotify()
+  setTimeout(() => { undoHistory = undoHistory.filter(h => h.timestamp > Date.now() - UNDO_WINDOW_MS); undoNotify() }, UNDO_WINDOW_MS)
+  return entry.id
+}
+function performUndo(id) {
+  const idx = undoHistory.findIndex(h => h.id === id)
+  if (idx === -1) return false
+  try { undoHistory[idx].undo() } catch (e) { console.error('Undo failed', e); return false }
+  undoHistory.splice(idx, 1); undoNotify(); return true
+}
+function getUndoableOps() { undoHistory = undoHistory.filter(h => h.timestamp > Date.now() - UNDO_WINDOW_MS); return [...undoHistory] }
+function subscribeUndo(fn) { undoListeners.push(fn); return () => { undoListeners = undoListeners.filter(l => l !== fn) } }
 
 const ToastContext = createContext()
 
@@ -14,7 +32,7 @@ export function ToastProvider({ children }) {
   const timersRef = useRef({})
 
   useEffect(() => {
-    const unsub = subscribe(() => setUndoOps(getUndoableOperations()))
+    const unsub = subscribeUndo(() => setUndoOps(getUndoableOps()))
     return unsub
   }, [])
 
@@ -50,24 +68,24 @@ export function ToastProvider({ children }) {
   const warning = useCallback((msg, opts) => addToast(msg, { ...opts, type: 'warning', duration: opts?.duration ?? 6000 }), [addToast])
 
   const notifyOperation = useCallback((message, opType, undoFn) => {
-    const id = addOperation({ type: opType, description: message, undo: undoFn })
+    const id = addUndoOperation({ type: opType, description: message, undo: undoFn })
     addToast(message, {
       type: 'success',
       undoable: true,
       undoDescription: message,
       action: undoFn ? {
         label: 'Undo',
-        onClick: () => { undoOperation(id); removeToast(id) }
+        onClick: () => { performUndo(id); removeToast(id) }
       } : null
     })
   }, [addToast, removeToast])
 
-  const value = { addToast, removeToast, success, error, info, warning, notifyOperation, toasts, undoOps, undoOperation: (id) => { undoOperation(id) } }
+  const value = { addToast, removeToast, success, error, info, warning, notifyOperation, toasts, undoOps, undoOperation: (id) => { performUndo(id) } }
 
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <ToastContainer toasts={toasts} onDismiss={removeToast} onUndo={id => { undoOperation(id); removeToast(id) }} />
+      <ToastContainer toasts={toasts} onDismiss={removeToast} onUndo={id => { performUndo(id); removeToast(id) }} />
     </ToastContext.Provider>
   )
 }

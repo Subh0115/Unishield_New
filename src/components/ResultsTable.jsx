@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { useApp } from '../context/AppContext'
 import { resolveField } from '../utils'
-import { createRule, updateRule } from '../services/ruleStorage'
+import { createRule, updateRule } from '../services/ruleApi'
 
 function LevelBadge({ level }) {
   const lv = parseInt(level) || 0

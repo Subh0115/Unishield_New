@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { getAllRules, createRule, updateRule, deleteRule, toggleRuleEnabled, getAllGroups } from '../services/ruleStorage'
-import { saveRuleWithVersion } from '../services/ruleVersionStorage'
-import { addRulesToGroup } from '../services/ruleGroupManager'
+import { getAllRules, createRule, updateRule, deleteRule, toggleRuleEnabled, getAllGroups, saveVersion, addRulesToGroup } from '../services/ruleApi'
 import GroupBulkActions from './GroupBulkActions'
 import VersionHistoryPanel from './VersionHistoryPanel'
 import ConditionGroupEditor from './ConditionGroupEditor'
@@ -207,7 +205,7 @@ export default function RuleBuilder({ filterGroupIds = [], onGroupFilterChange }
 
   function doSave(comment) {
     if (!editing?.id) return
-    saveRuleWithVersion(editing, comment)
+    saveVersion(editing.id, comment)
     setDirty(false)
     setShowSaveModal(false)
     setSaveComment('')

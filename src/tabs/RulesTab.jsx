@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import RuleBuilder from '../components/RuleBuilder'
 import TestLab from '../components/TestLab'
-import { getAllGroups } from '../services/ruleStorage'
+import { getAllGroups } from '../services/ruleApi'
 
 const SUB_TABS = [
   { key: 'editor', label: 'Editor', icon: 'M16.376 3.622a1 1 0 013.002 3.002L7.368 18.635a2 2 0 01-.855.506l-2.872.838a.5.5 0 01-.62-.62l.838-2.872a2 2 0 01.506-.854z' },

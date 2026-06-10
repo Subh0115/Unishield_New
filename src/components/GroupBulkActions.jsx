@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { getAllGroups, getRule, updateRule } from '../services/ruleStorage'
-import { addRulesToGroup, removeRulesFromGroup, moveRulesToGroup } from '../services/ruleGroupManager'
+import { getAllGroups, getRule, updateRule, addRulesToGroup, removeRulesFromGroup, moveRulesToGroup } from '../services/ruleApi'
 import { useToast } from '../context/ToastContext'
 
 function ConfirmDialog({ open, title, message, confirmLabel, onConfirm, onCancel }) {

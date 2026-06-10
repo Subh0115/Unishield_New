@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { api } from '../api'
+import { api, apiPost } from '../api'
 import { useApp } from '../context/AppContext'
 import { parseDateStr, formatPretty } from '../utils'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
@@ -86,6 +86,12 @@ export default function SecurityDashboard() {
   const [drillLoading, setDrillLoading] = useState(false)
   const drillRef = useRef([])
 
+  const timeParams = useCallback(() => {
+    const sd = parseDateStr(timeRange).toISOString()
+    const ed = parseDateStr('now').toISOString()
+    return { start_date: sd, end_date: ed }
+  }, [timeRange])
+
   const runDrillSearch = useCallback(async (filters) => {
     if (filters.length === 0) { setDrillResults(null); setDrillLoading(false); return }
     setDrillLoading(true)
@@ -136,18 +142,11 @@ export default function SecurityDashboard() {
     if (!scanTarget.trim()) return
     setScanLoading(true)
     try {
-      const { apiPost } = await import('../api')
       const d = await apiPost('scan', { target: scanTarget.trim() })
       setScanResults(d)
     } catch (e) { setScanResults({ error: e.message }) }
     finally { setScanLoading(false) }
   }
-
-  const timeParams = useCallback(() => {
-    const sd = parseDateStr(timeRange).toISOString()
-    const ed = parseDateStr('now').toISOString()
-    return { start_date: sd, end_date: ed }
-  }, [timeRange])
 
   const fetchData = useCallback(async () => {
     try {

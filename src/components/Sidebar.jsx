@@ -3,20 +3,54 @@ import { motion, AnimatePresence } from 'framer-motion'
 
 const NAV_SECTIONS = [
   { key: 'discover', label: 'Discover', icon: 'search' },
-  { key: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+  {
+    key: 'maindash', label: 'Dashboards', icon: 'dashboard2',
+    children: [
+      { key: 'dashboard', label: 'SOC Main', icon: 'dashboard' },
+      { key: 'securitydash', label: 'Security', icon: 'security' },
+      { key: 'pfsensedash', label: 'pfSense', icon: 'globe' },
+    ]
+  },
+  { key: 'visualizations', label: 'Visualizations', icon: 'chart',
+    children: [
+      { key: 'vizguide', label: 'Viz Guide', icon: 'book' },
+    ]
+  },
+  { key: 'dashboards', label: 'Dashboards', icon: 'dashboard2' },
+  { key: 'analytics', label: 'Analytics', icon: 'analytics' },
   { key: 'securityhub', label: 'Security Hub', icon: 'security' },
+  { key: 'scan', label: 'Scanner', icon: 'scan' },
   { key: 'health', label: 'Health', icon: 'health' },
+  { key: 'auditlogs', label: 'Audit Logs', icon: 'report' },
+  { key: 'indices', label: 'Indices', icon: 'indices' },
+  { key: 'geo', label: 'Geo', icon: 'geo' },
   {
     key: 'rules', label: 'Rules', icon: 'settings',
     children: [
       { key: 'createrule', label: 'Create Rule', icon: 'create' },
       { key: 'rulegroups', label: 'Groups', icon: 'groups' },
-
+      { key: 'grouprules', label: 'Group Rules', icon: 'assignment' },
       { key: 'ruleview', label: 'Rule View', icon: 'visibility' },
       { key: 'ruleguide', label: 'Rule Guide', icon: 'book' },
     ]
   },
   { key: 'decoder', label: 'Decoder', icon: 'decode' },
+  {
+    key: 'alerting', label: 'Alerting', icon: 'alert',
+    children: [
+      { key: 'manager', label: 'Dashboard', icon: 'dashboard' },
+      { key: 'alertinbox', label: 'Alert Inbox', icon: 'bell' },
+      { key: 'bulkalerts', label: 'Bulk Alerts', icon: 'scan' },
+      { key: 'alertrules', label: 'Alert Rules', icon: 'settings' },
+      { key: 'signals', label: 'Signal Scoring', icon: 'chart' },
+      { key: 'cases', label: 'Cases', icon: 'case' },
+      { key: 'analysis', label: 'Analysis', icon: 'analytics' },
+      { key: 'channels', label: 'Channels', icon: 'webhook' },
+      { key: 'clients', label: 'Clients', icon: 'groups' },
+      { key: 'reports', label: 'Reports', icon: 'report' },
+      { key: 'playbooks', label: 'Playbooks', icon: 'assignment' },
+    ]
+  },
 ]
 
 const NavIcon = ({ icon, className }) => {
@@ -32,6 +66,16 @@ const NavIcon = ({ icon, className }) => {
     decode: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>,
     book: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>,
     create: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14"/></svg>,
+    chart: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>,
+    dashboard2: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>,
+    scan: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 7V5a2 2 0 012-2h2"/><path d="M17 3h2a2 2 0 012 2v2"/><path d="M21 17v2a2 2 0 01-2 2h-2"/><path d="M7 21H5a2 2 0 01-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="M12 9v2m0 2v2"/></svg>,
+    analytics: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>,
+    indices: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>,
+    geo: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="10" r="3"/><path d="M12 21.7C17.3 17 20 13 20 10a8 8 0 1 0-16 0c0 3 2.7 7 8 11.7z"/></svg>,
+    alert: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>,
+    bell: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>,
+    webhook: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07"/></svg>,
+    report: <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/><line x1="9" y1="11" x2="13" y2="11"/></svg>,
   }
   return icons[icon] || null
 }
@@ -44,7 +88,17 @@ function isChildActive(active, item) {
 export default function Sidebar({ active, onSelect, collapsed, onToggle }) {
   const [expanded, setExpanded] = useState('rules')
 
-  const isInRules = ['createrule', 'rulegroups', 'ruleview', 'ruleguide'].includes(active)
+  const isInMainDash = ['dashboard', 'securitydash', 'pfsensedash'].includes(active)
+  const isInViz = ['vizguide', 'visualizations'].includes(active)
+  const isInRules = ['createrule', 'rulegroups', 'grouprules', 'ruleview', 'ruleguide'].includes(active)
+  const isInAlerting = ['alertrules', 'channels', 'reports', 'alertinbox', 'cases', 'bulkalerts', 'analysis', 'clients', 'signals', 'manager'].includes(active)
+
+  React.useEffect(() => {
+    if (isInMainDash) setExpanded('maindash')
+    else if (isInViz) setExpanded('visualizations')
+    else if (isInRules) setExpanded('rules')
+    else if (isInAlerting) setExpanded('alerting')
+  }, [active, isInMainDash, isInRules, isInViz, isInAlerting])
 
   return (
     <motion.aside
@@ -63,15 +117,14 @@ export default function Sidebar({ active, onSelect, collapsed, onToggle }) {
         {NAV_SECTIONS.map(item => {
           if (item.children) {
             const isExpanded = !collapsed && expanded === item.key
-            const parentActive = isInRules
+            const parentActive = item.key === 'rules' ? isInRules : item.key === 'visualizations' ? isInViz : item.key === 'alerting' ? isInAlerting : item.key === 'maindash' ? isInMainDash : false
             return (
               <div key={item.key}>
                 <button
                   onClick={() => {
                     if (collapsed) { onToggle(); setExpanded(item.key); return }
                     setExpanded(expanded === item.key ? null : item.key)
-                    if (parentActive && expanded === item.key) onSelect('createrule')
-                    else if (!parentActive) onSelect(item.children[0].key)
+                    onSelect(item.key)
                   }}
                   className={`w-full flex items-center gap-3 px-2.5 py-2 text-xs font-medium rounded-lg transition-all duration-150 ${
                     parentActive

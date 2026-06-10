@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { getAllGroups, createGroup, updateGroup, deleteGroup, getAllRules, updateRule } from '../services/ruleStorage'
+import { getAllGroups, createGroup, updateGroup, deleteGroup, getAllRules, updateRule } from '../services/ruleApi'
 import ResizablePanel from '../components/ResizablePanel'
 
 export default function RuleGroupsTab() {

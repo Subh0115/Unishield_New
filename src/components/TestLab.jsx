@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { motion } from 'framer-motion'
-import { getAllRules } from '../services/ruleStorage'
+import { getAllRules } from '../services/ruleApi'
 import { evalRule } from '../services/ruleEngine'
 import { addTestResult, clearTestResults, deleteTestResult, getTestResults } from '../services/testResultStorage'
 import { useToast } from '../context/ToastContext'

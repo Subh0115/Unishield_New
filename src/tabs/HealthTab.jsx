@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { api } from '../api'
+import { Icon } from '../utils/icons'
 
 export default function HealthTab() {
   const [health, setHealth] = useState(null)
@@ -10,8 +11,8 @@ export default function HealthTab() {
       catch (e) { setError(e.message) }
     })()
   }, [])
-  if (error) return <div className="p-4 text-xs text-red-500">{'\u274C'} {error}</div>
-  if (!health) return <div className="p-4 text-xs text-soc-stext dark:text-soc-darkstext">{'\u23F3'} Checking...</div>
+  if (error) return <div className="p-4 text-xs text-red-500"><Icon name="error" size={14} className="mr-1" /> {error}</div>
+  if (!health) return <div className="p-4 text-xs text-soc-stext dark:text-soc-darkstext"><Icon name="loading" size={12} className="mr-1" /> Checking...</div>
   return (
     <div className="space-y-3">
       <div className="gcard p-4">

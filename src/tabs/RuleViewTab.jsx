@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext'
 import ResultsTable from '../components/ResultsTable'
 import Histogram from '../components/Histogram'
 import ResizableSplitter from '../components/ResizableSplitter'
-import { getAllRules } from '../services/ruleStorage'
+import { getAllRules } from '../services/ruleApi'
 import { evaluateAllRules, interpolateMessage } from '../services/ruleEngine'
 
 const INDEX_OPTIONS = [
